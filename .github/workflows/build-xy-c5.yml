@@ -1,0 +1,107 @@
+name: Build FanchmWrt for XiaoYu C5
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-xiaoyu-c5-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 360
+
+    steps:
+      - name: Checkout FanchmWrt source
+        uses: actions/checkout@v4
+        with:
+          ref: fanchmwrt-25.12.7
+
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@main
+        with:
+          tool-cache: true
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: true
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential clang flex bison g++ gawk gcc-multilib \
+            g++-multilib gettext git libncurses-dev libssl-dev \
+            python3 python3-setuptools python3-pyelftools \
+            rsync unzip zlib1g-dev file wget curl \
+            libelf-dev ecj fastjar java-propose-classpath \
+            libxml-parser-perl
+          sudo timedatectl set-timezone UTC
+
+      - name: Update and install feeds
+        run: |
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+
+      - name: Add Argon theme source
+        run: |
+          git clone --depth 1 https://github.com/jerrykuku/luci-theme-argon.git package/luci-theme-argon
+          test -f package/luci-theme-argon/Makefile
+
+      - name: Configure XiaoYu C5 and Argon
+        run: |
+          cat > .config <<'EOF'
+          CONFIG_TARGET_ramips=y
+          CONFIG_TARGET_ramips_mt7621=y
+          CONFIG_TARGET_DEVICE_ramips_mt7621_DEVICE_xiaoyu_xy-c5=y
+          CONFIG_PACKAGE_luci=y
+          CONFIG_PACKAGE_luci-theme-argon=y
+          EOF
+
+          make defconfig
+
+          grep -q '^CONFIG_TARGET_DEVICE_ramips_mt7621_DEVICE_xiaoyu_xy-c5=y$' .config
+          grep -q '^CONFIG_PACKAGE_luci-theme-argon=y$' .config
+
+          mkdir -p files/etc/uci-defaults
+          cat > files/etc/uci-defaults/99-set-argon-theme <<'EOF'
+          #!/bin/sh
+          uci -q set luci.main='core'
+          uci -q set luci.main.mediaurlbase='/luci-static/argon'
+          uci -q commit luci
+          exit 0
+          EOF
+          chmod 0755 files/etc/uci-defaults/99-set-argon-theme
+
+      - name: Download sources
+        run: |
+          make download -j8
+          find dl -size -1024c -exec rm -f {} \;
+
+      - name: Compile firmware
+        run: |
+          echo "Build threads: $(nproc)"
+          make -j"$(nproc)" || make -j1 V=s
+
+      - name: Show build output
+        if: always()
+        run: |
+          echo "Firmware output directory:"
+          find bin/targets/ramips/mt7621 -maxdepth 1 -type f 2>/dev/null | sort || true
+          df -h
+
+      - name: Upload firmware
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: FanchmWrt-XiaoYu-C5-Argon
+          path: |
+            bin/targets/ramips/mt7621/*
+          if-no-files-found: error
+          retention-days: 14
