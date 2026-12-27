@@ -44,40 +44,24 @@ jobs:
             libxml-parser-perl
           sudo timedatectl set-timezone UTC
 
-      - name: Update and install feeds
-        run: |
-          ./scripts/feeds update -a
-          ./scripts/feeds install -a
+      - name: Update feeds
+        run: ./scripts/feeds update -a
 
-      - name: Add Argon theme source
-        run: |
-          git clone --depth 1 https://github.com/jerrykuku/luci-theme-argon.git package/luci-theme-argon
-          test -f package/luci-theme-argon/Makefile
-
-      - name: Configure XiaoYu C5 and Argon
+      # No feed packages are explicitly installed. This avoids pulling in
+      # optional applications and unrelated packages with recursive Kconfig dependencies.
+      - name: Configure XiaoYu C5 base firmware
         run: |
           cat > .config <<'EOF'
           CONFIG_TARGET_ramips=y
           CONFIG_TARGET_ramips_mt7621=y
           CONFIG_TARGET_DEVICE_ramips_mt7621_DEVICE_xiaoyu_xy-c5=y
-          CONFIG_PACKAGE_luci=y
-          CONFIG_PACKAGE_luci-theme-argon=y
           EOF
 
           make defconfig
 
           grep -q '^CONFIG_TARGET_DEVICE_ramips_mt7621_DEVICE_xiaoyu_xy-c5=y$' .config
-          grep -q '^CONFIG_PACKAGE_luci-theme-argon=y$' .config
-
-          mkdir -p files/etc/uci-defaults
-          cat > files/etc/uci-defaults/99-set-argon-theme <<'EOF'
-          #!/bin/sh
-          uci -q set luci.main='core'
-          uci -q set luci.main.mediaurlbase='/luci-static/argon'
-          uci -q commit luci
-          exit 0
-          EOF
-          chmod 0755 files/etc/uci-defaults/99-set-argon-theme
+          echo "XiaoYu C5 target selected."
+          echo "No extra LuCI applications or third-party themes were selected."
 
       - name: Download sources
         run: |
@@ -100,8 +84,7 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: FanchmWrt-XiaoYu-C5-Argon
-          path: |
-            bin/targets/ramips/mt7621/*
+          name: FanchmWrt-XiaoYu-C5-Minimal
+          path: bin/targets/ramips/mt7621/*
           if-no-files-found: error
           retention-days: 14
