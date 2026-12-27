@@ -55,13 +55,14 @@ jobs:
           cat > .config <<'EOF'
           CONFIG_TARGET_ramips=y
           CONFIG_TARGET_ramips_mt7621=y
-          CONFIG_TARGET_DEVICE_ramips_mt7621_DEVICE_xiaoyu_xy-c5=y
+          CONFIG_TARGET_ramips_mt7621_DEVICE_xiaoyu_xy-c5=y
           EOF
 
           make defconfig
 
           echo "Checking selected target:"
-          grep -E 'CONFIG_TARGET_(ramips|ramips_mt7621)|xiaoyu' .config || true
+          grep -E '^CONFIG_TARGET_(ramips|ramips_mt7621|ramips_mt7621_DEVICE_xiaoyu_xy-c5)=' .config
+          grep -q '^CONFIG_TARGET_ramips_mt7621_DEVICE_xiaoyu_xy-c5=y$' .config
 
       - name: Download sources
         run: |
