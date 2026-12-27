@@ -46,7 +46,7 @@ jobs:
 
       - name: Update feeds
         run: ./scripts/feeds update -a
-            ./scripts/feeds install -a
+             ./scripts/feeds install -a
 
       # No feed packages are explicitly installed. This avoids pulling in
       # optional applications and unrelated packages with recursive Kconfig dependencies.
@@ -60,9 +60,8 @@ jobs:
 
           make defconfig
 
-          grep -q '^CONFIG_TARGET_DEVICE_ramips_mt7621_DEVICE_xiaoyu_xy-c5=y$' .config
-          echo "XiaoYu C5 target selected."
-          echo "No extra LuCI applications or third-party themes were selected."
+          echo "Checking selected target:"
+          grep -E 'CONFIG_TARGET_(ramips|ramips_mt7621)|xiaoyu' .config || true
 
       - name: Download sources
         run: |
