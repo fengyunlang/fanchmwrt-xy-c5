@@ -46,6 +46,7 @@ jobs:
 
       - name: Update feeds
         run: ./scripts/feeds update -a
+            ./scripts/feeds install -a
 
       # No feed packages are explicitly installed. This avoids pulling in
       # optional applications and unrelated packages with recursive Kconfig dependencies.
