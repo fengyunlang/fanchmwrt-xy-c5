@@ -68,7 +68,14 @@ jobs:
         run: |
           make download -j8
           find dl -size -1024c -exec rm -f {} \;
-
+      
+      - name: Check SQLite development files
+        run: |
+          echo "Checking sqlite3.h..."
+          find staging_dir -name sqlite3.h -print
+          echo "Checking SQLite libraries..."
+          find staging_dir -name 'libsqlite3.so*' -o -name 'libsqlite3.a' -print
+      
       - name: Compile firmware
         run: |
           echo "Build threads: $(nproc)"
